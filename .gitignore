@@ -17,3 +17,6 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+
+# Secretos de Docker (se sube .env.example, nunca .env)
+/.env

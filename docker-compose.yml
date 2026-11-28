@@ -1,0 +1,64 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: biblioteca_db
+    restart: unless-stopped
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      # Volumen con nombre: los datos sobreviven a "docker compose down"
+      - db_data:/var/lib/mysql
+    networks:
+      - biblioteca_net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  backend:
+    build: ./backend
+    container_name: biblioteca_backend
+    restart: unless-stopped
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      DJANGO_DEBUG: ${DJANGO_DEBUG}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy   # espera a que MySQL realmente acepte conexiones
+    networks:
+      - biblioteca_net
+
+  frontend:
+    build: ./frontend
+    container_name: biblioteca_frontend
+    restart: unless-stopped
+    environment:
+      # El navegador (en tu PC) es quien llama al backend, por eso es localhost y no "backend"
+      VITE_BASE_API_URL: http://localhost:8000
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    networks:
+      - biblioteca_net
+
+networks:
+  biblioteca_net:
+    driver: bridge
+
+volumes:
+  db_data:
